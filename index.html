@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>みちキューブ</title>
+<meta name="claude:search" content="ルービックキューブの54マスが道の切れ端になった3Dパズルゲーム。面を回して、3面以上を通る道で家と旗をつなぐと車が走る。24ステージとランダム問題、ヒント、展開図つき。空に浮かぶカラフルなキューブの見た目で、Bluetoothのスマートキューブでも操作できる。A 3D Rubik's cube road-connecting puzzle.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;--sky:light-dark(#8fdcf2,#2c2350);--cloud:light-dark(#fff,#4a3d7c);--far:light-dark(#c3eef8,#3a2f66);--ink:light-dark(#1f2340,#f6f3ff);--panel:light-dark(#fff,#1d1738);--soft:light-dark(#e6f6fb,#33295c);--road:light-dark(#8a22f0,#b45cff);--on:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sky);color:var(--ink);font:500 16px/1.55 "Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic UI",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;font-weight:700;color:inherit;border:0;background:var(--panel);border-radius:14px;min-height:44px;padding:4px 14px;cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(2px)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--road);outline-offset:2px}[hidden]{display:none!important}
+.go{background:var(--road);color:light-dark(#fff,#160c2c)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#app{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:1240px;margin:auto}
+#clouds{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+header{display:flex;align-items:center;gap:6px;padding:10px 16px 0}
+h1{font-size:clamp(17px,4.8vw,24px);font-weight:900;line-height:1.05;margin:0;margin-right:auto;white-space:nowrap}
+header button{padding:4px 10px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+#dot{width:10px;height:10px;border-radius:9px;background:#23b26b}
+</style>
+<svg id="clouds" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<g fill="var(--far)"><circle cx="60" cy="600" r="70"/><circle cx="150" cy="620" r="90"/><circle cx="270" cy="600" r="80"/><circle cx="360" cy="630" r="95"/><rect y="620" width="400" height="180"/><path d="M250 150h90a20 20 0 0 0 0-40 34 34 0 0 0-64-10 26 26 0 0 0-26 50z"/></g>
+<g fill="var(--cloud)"><circle cx="20" cy="710" r="60"/><circle cx="110" cy="730" r="66"/><circle cx="210" cy="715" r="52"/><circle cx="300" cy="735" r="72"/><circle cx="390" cy="710" r="58"/><rect y="735" width="400" height="80"/><path d="M30 250h100a22 22 0 0 0 0-44 38 38 0 0 0-72-12 29 29 0 0 0-28 56z"/></g></svg>
+<div id="app">
+<header><h1>みちキューブ</h1>
+<button id="bStage" aria-label="ステージを選ぶ"><span id="tStage">1</span><svg class="i" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+<button id="bBt" aria-label="スマートキューブを接続"><svg class="i" viewBox="0 0 24 24"><path d="M7 8l10 8-5 4V4l5 4-10 8"/></svg><i id="dot" hidden></i></button>
+<button id="bSnd" aria-label="音" aria-pressed="true"><svg class="i" viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path id="wav" d="M17 9a4 4 0 0 1 0 6M19.500 6.500a8 8 0 0 1 0 11"/></svg></button>
+</header>
+<style>
+main{position:relative}
+#gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#info{position:absolute;left:16px;right:16px;top:8px;display:flex;justify-content:space-between;pointer-events:none;font-weight:700}
+#info b{font-size:32px;font-weight:900;line-height:1}
+#rule{font-size:14px;line-height:1.7}
+#tip{position:absolute;left:16px;right:16px;bottom:4px;text-align:center;font-weight:700;pointer-events:none;isolation:isolate}
+#tip:not(:empty)::before{content:"";position:absolute;inset:-4px 0;background:var(--sky);opacity:.85;border-radius:14px;z-index:-1}
+#win{position:absolute;left:50%;bottom:12px;translate:-50% 0;width:min(340px,calc(100% - 32px));background:var(--panel);border-radius:22px;padding:16px 18px;text-align:center}
+#win h2{margin:0;font-size:32px;line-height:1.05;font-weight:900}#win p{margin:4px 0 10px}
+#win div{display:flex;gap:8px}#win button{flex:1}#win button:not(.go){background:var(--soft)}
+.st{width:34px;height:34px;fill:var(--soft)}.st.on{fill:#ffc21a}
+</style>
+<main><canvas id="gl" tabindex="0" aria-label="道が描かれた3Dキューブ。U R F D L B キーで面を回し、Shiftで逆回転、矢印キーで視点を回します"></canvas>
+<div id="info"><span><b id="nMv">0</b> 手</span><span id="rule">3面以上通って旗へ</span><span id="tPar"></span></div>
+<div id="tip" role="status"></div>
+<section id="win" hidden><h2>開通!</h2><div id="stars" style="justify-content:center;margin-top:6px"></div><p id="tWin"></p><div><button id="wAgain">もう一度</button><button id="wNext" class="go">次の道へ</button></div></section></main>
+<style>
+footer{display:grid;gap:10px;justify-items:center;padding:10px 16px max(14px,env(safe-area-inset-bottom))}
+#net{width:min(210px,60vw);display:block;cursor:pointer}
+#net rect.t{rx:1.5px;stroke:#1f234055;stroke-width:.4}
+#ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
+#ops button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:14px;line-height:1.3;padding:6px 2px;background:var(--soft)}
+@media(min-width:700px){footer{grid-template-columns:1fr auto;justify-items:start;align-items:end}#net{width:290px}#ops{width:auto}#ops button{flex-direction:row;gap:6px;font-size:16px;padding:4px 14px;background:var(--panel)}}
+</style>
+<footer><svg id="net" viewBox="-1 -1 122 92" role="img" aria-label="キューブの展開図"></svg>
+<div id="ops">
+<button id="bUndo"><svg class="i" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10"/></svg>もどす</button>
+<button id="bReset"><svg class="i" viewBox="0 0 24 24"><path d="M5 5v5h5M5.500 10a8 8 0 1 1-1 5"/></svg>最初から</button>
+<button id="bHint"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.500 15a6.500 6.500 0 1 1 7 0z"/></svg>ヒント</button>
+<button id="bFlip"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 4 0 0 1 14-2.500M20 12a8 4 0 0 1-14 2.500M18 5v5h-5M6 19v-5h5"/></svg>裏側</button>
+</div></footer></div>
+<style>
+dialog{border:0;border-radius:24px;background:var(--panel);color:var(--ink);padding:20px;width:min(480px,calc(100vw - 24px));max-height:88vh;overflow:auto;-webkit-user-select:text;user-select:text}
+dialog::backdrop{background:#120a2a99}
+dialog h2{margin:0 0 6px;font-size:24px;line-height:1.2;font-weight:900}dialog h3{margin:16px 0 6px;font-size:17px}dialog p{margin:6px 0}
+dialog button{background:var(--soft)}dialog button.go{background:var(--road)}
+#lv{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}#lv button{padding:4px 0;font-size:18px;line-height:1.1;min-height:52px}
+#lv small{display:block;font-size:13px;letter-spacing:1px;color:#c98700;height:14px}#lv [aria-current=true]{background:var(--road);color:light-dark(#fff,#160c2c)}#lv [aria-current=true] small{color:inherit}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1 1 40%}
+dialog input{font:inherit;font-size:16px;width:100%;min-height:44px;border:2px solid var(--road);border-radius:12px;padding:4px 12px;background:var(--panel);color:inherit}
+.x{display:block;width:100%;margin-top:16px}#msg{font-weight:700;color:var(--road);min-height:1.5em}
+</style>
+<dialog id="dStage" aria-labelledby="hs"><h2 id="hs">ステージ</h2><p>3面以上を通る道で、家から旗までつなぐとクリアです。家の面と旗の面も数えます。数字が大きいほど、必要な手数が増えます。</p><div id="lv"></div>
+<h3>ランダムな道</h3><div class="row"><button data-r="2">やさしい(2手)</button><button data-r="3">ふつう(3手)</button><button data-r="4">むずかしい(4手)</button></div><button class="x" data-x>閉じる</button></dialog>
+<dialog id="dBt" aria-labelledby="hb"><h2 id="hb">スマートキューブ</h2>
+<div id="btOff"><p id="btNg" hidden></p><div id="btOk"><p>白を上、緑を手前に持ち、6面そろえた状態で接続してください。機種を選ぶと、近くのキューブの一覧が出ます。</p>
+<div class="row"><button data-b="moyu">MoYu WeiLong V10 / V11 AI</button><button data-b="gan">GAN / MoYu AI 2023</button><button data-b="giiker">GiiKER / Mi</button><button data-b="gocube">GoCube / Rubik's Connected</button><button data-b="qiyi">QiYi / XMD</button></div></div></div>
+<div id="btOn" hidden><p>手元のキューブを回すと画面も回ります。白が上、緑が手前の向きを保って持ってください。画面のスワイプは視点の回転だけになります。</p><p>クリア後は、同じ面を同じ向きに4回まわすと次へ進みます。</p>
+<div class="row"><button id="btSync">色がずれた:そろえて押す</button><button id="btCut">切断</button></div></div>
+<form id="fMac" hidden><h3>MACアドレスが必要です</h3><p>自動では読み取れませんでした。キューブの公式アプリの機器情報などで確認して入力してください。</p><input id="iMac" autocomplete="off" placeholder="AB:12:34:5D:34:12"><button class="go x">接続を続ける</button></form>
+<p id="msg" role="status"></p><button class="x" data-x>閉じる</button></dialog>
+<script>
+/* ---- 盤面エンジン:54マス(URFDLB順)。各マスの道は N1 E2 S4 W8 のビット ---- */
+const add=(a,b,k=1)=>a.map((v,i)=>v+b[i]*k),dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],neg=a=>a.map(v=>-v);
+const FACES='URFDLB',
+FN=[[0,1,0],[1,0,0],[0,0,1],[0,-1,0],[-1,0,0],[0,0,-1]],
+FR=[[1,0,0],[0,0,-1],[1,0,0],[1,0,0],[0,0,1],[-1,0,0]],
+FU=[[0,0,-1],[0,1,0],[0,1,0],[0,0,1],[0,1,0],[0,1,0]];
+const SLOT=[],KEY={},key=(p,n)=>p.map(Math.round)+'|'+n.map(Math.round);
+for(let f=0;f<6;f++)for(let i=0;i<9;i++){
+  const p=add(add(FN[f],FR[f],i%3-1),FU[f],1-(i/3|0));
+  KEY[key(p,FN[f])]=SLOT.length;SLOT.push({f,p,n:FN[f],dir:[FU[f],FR[f],neg(FU[f]),neg(FR[f])]});
+}
+const dirOf=(s,v)=>SLOT[s].dir.findIndex(d=>dot(d,v)>.5);
+const ADJ=SLOT.map(s=>s.dir.map(d=>{
+  const q=add(s.p,d);
+  if(Math.max(...q.map(Math.abs))<2){const t=KEY[key(q,s.n)];return[t,dirOf(t,neg(d))]}
+  const t=KEY[key(s.p,d)];return[t,dirOf(t,s.n)];
+}));
+const rot=(m,k)=>((m<<k)|(m>>(4-k)))&15;
+// 手 0..11 = 面*2 + (0:時計回り 1:反時計回り)。90度=1手
+const MOVES=[];
+for(let f=0;f<6;f++)for(let b=0;b<2;b++){
+  const n=FN[f],R=v=>add(n.map(c=>c*dot(n,v)),b?cross(n,v):cross(v,n)),L=[];
+  SLOT.forEach((s,i)=>{if(dot(s.p,n)<.5)return;const t=KEY[key(R(s.p),R(s.n))];L.push([i,t,dirOf(t,R(s.dir[0]))])});
+  MOVES.push(L);
+}
+const mvName=m=>FACES[m>>1]+(m&1?"'":''),mvParse=s=>FACES.indexOf(s[0])*2+(s[1]==="'"?1:0);
+const turnMasks=(a,m,o=Uint8Array.from(a))=>{o.set(a);for(const[i,t,k]of MOVES[m])o[t]=rot(a[i],k);return o};
+const SEEN=new Int32Array(54),STK=new Int32Array(54);let stamp=0;
+function reach(a,s,g){stamp++;let n=1;STK[0]=s;SEEN[s]=stamp;
+  while(n){const x=STK[--n],m=a[x];for(let d=0;d<4;d++)if(m>>d&1){const[t,e]=ADJ[x][d];
+    if(SEEN[t]!==stamp&&a[t]>>e&1){if(t===g)return true;SEEN[t]=stamp;STK[n++]=t}}}
+  return false}
+// 開通の条件:家から旗まで、同じマスを2度通らない道で NEED 面以上(家の面と旗の面も数える)
+const NEED=3,bits=f=>{let n=0;for(;f;f&=f-1)n++;return n};
+function goodPath(a,s,g,first){if(!reach(a,s,g))return null;
+  const p=[s],on=new Uint8Array(54);let best=null;on[s]=1;
+  const go=f=>{const x=p[p.length-1];
+    if(x===g){if(bits(f)>=NEED&&(!best||p.length<best.length))best=p.slice();return!!best&&first}
+    for(let d=0;d<4;d++)if(a[x]>>d&1){const[t,e]=ADJ[x][d];if(on[t]||!(a[t]>>e&1))continue;
+      on[t]=1;p.push(t);const r=go(f|1<<SLOT[t].f);p.pop();on[t]=0;if(r)return true}
+    return false};
+  go(1<<SLOT[s].f);return best}
+const linked=(a,s,g)=>!!goodPath(a,s,g,true);
+function route(a,s,g){const q=new Set([s]);
+  for(const x of q)for(let d=0;d<4;d++)if(a[x]>>d&1){const[t,e]=ADJ[x][d];if(a[t]>>e&1)q.add(t)}
+  const path=goodPath(a,s,g);return{lit:q,path,early:!path&&q.has(g)}}
+function solve(a,s,g,max){const B=Array.from({length:max+1},()=>new Uint8Array(54)),h=[];B[0].set(a);
+  if(linked(a,s,g))return[];
+  const go=(d,lim)=>{for(let m=0;m<12;m++){const p=h[d-1];
+      if(d&&((p^1)===m||(p===m&&(m&1||h[d-2]===m))))continue;
+      if(d&&(p>>1)%3===(m>>1)%3&&(p>>1)>(m>>1))continue;
+      turnMasks(B[d],m,B[d+1]);h[d]=m;h.length=d+1;
+      if(d+1===lim?linked(B[lim],s,g):go(d+1,lim))return true}
+    return false};
+  for(let l=1;l<=max;l++){h.length=0;if(go(0,l))return h.slice()}
+  return null}
+const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+// 完成形を作ってから par 手くずし、より短い解がないものだけを採用する
+function tryLevel(par,R,o){const pick=a=>a[R()*a.length|0],s=4+9*2,g=4+9*FACES.indexOf(pick(o.goals));
+  const cost=SLOT.map(()=>.3+R()*2),D=SLOT.map(()=>1e9),P=[],done=new Set;D[s]=0;
+  for(;;){let x=-1;for(let i=0;i<54;i++)if(!done.has(i)&&(x<0||D[i]<D[x]))x=i;if(x===g)break;done.add(x);
+    for(let d=0;d<4;d++){const[t]=ADJ[x][d];if(D[x]+cost[t]<D[t]){D[t]=D[x]+cost[t];P[t]=[x,d]}}}
+  let a=new Uint8Array(54),on=new Set([g]);
+  for(let x=g;x!==s;){const[y,d]=P[x];a[y]|=1<<d;a[x]|=1<<ADJ[y][d][1];x=y;on.add(x)}
+  for(let i=0;i<54;i++)if(!on.has(i)&&R()<o.dens){const k=R()*4|0,r=R();a[i]=rot(r<.55?3:r<.93?5:7,k)}
+  const ex=c=>{while(a[c].toString(2).replace(/0/g,'').length<o.exits)a[c]|=1<<(R()*4|0)};ex(s);ex(g);
+  if(!linked(a,s,g))return null;
+  let last=-1;for(let i=0;i<par;i++){let m;do m=R()*12|0;while((m^1)===last||(o.faces&&!o.faces.includes(FACES[m>>1])));a=turnMasks(a,m);last=m}
+  if(linked(a,s,g))return null;
+  const sol=solve(a,s,g,par);if(!sol||sol.length!==par||(o.faces&&sol.some(m=>!o.faces.includes(FACES[m>>1]))))return null;
+  return{s,g,par,masks:[...a],sol}}
+const DIFF={2:{goals:'URDL',dens:.85,exits:2},3:{goals:'URDLB',dens:.75,exits:2},4:{goals:'DLB',dens:.6,exits:1}};
+// [最短手数, ゴールの面, 54マスの道(16進), 解答例]
+const LEVELS=[[1,"U","a63af055d993996ca65667fa65a65e55ac33a569393cca06003c05","F"],
+[1,"R","5cadaa55aba7af3350959afa639ec303a9a0c5a6cecca6b0905053","F"],
+[2,"U","a93cb3ac00c3caa3c69393d9050a96a99a335cc3aa60c0a6503d96","F' R"],
+[2,"R","65d939303530ad3a393663ba6ca69500355059030aa0a55993acc3","U F'"],
+[2,"L","69c5a603c5a6ccc369350ad79c06a669660c665ada6aa6c065a5a0","F' L'"],
+[2,"D","5cc005c3a5a50a3365caa6cea95096ac996a90c3696c35695aa039","B L'"],
+[3,"R","a5cc96c5a09bc6a93c0360536c3b0056a00550a090a3075aa36366","U U R'"],
+[3,"U","c659ac3c35aa5530530a6033a50690a6a9a0a596995a60c5c95a5a","U' F U"],
+[3,"L","93a5ac903569a030500530ccc5603caa005aaa036ba09330037c39","R R D'"],
+[3,"D","59ac0a5565953075559e036509c006a690a9aa56ec90300539395a","R' B D'"],
+[3,"B","a5605a00e95053a5990305d0c03c05906b0e30660a995d53c7a050","F R' F'"],
+[3,"B","50d56c056dc5c93b50acc6cca0ab90ea537306356c36a365559393","L L B"],
+[4,"R","63c509960536010050050316c005050953c06c63796a005c0c330a","U R' U' R"],
+[4,"U","a90580056950a0a305a50a455605aa6c005530050053565050ac50","F B L L"],
+[4,"D","05aa0a960a00c5ac06a9302aa0600554c0030360090c0b9005a396","L L B D'"],
+[4,"L","6c0a00cc056c05a9000cc01a6a000055000c3a004a6c0a0cc09500","F F R D'"],
+[4,"B","055365303c099c55e5ac0e6a0c00aa606a005aa5009506ac9c3036","U F L F"],
+[4,"B","aa3050063a007ca530ca0a1a059a300d050005036aa0a0a3a13350","U R' L' U"],
+[5,"D","6c000630005e000060c30c1005909962a600000050c595a6aab070","U F' B' D D"],
+[5,"L","0a0c3aa000500009aa0c0589c055cca000370ac685550a39ad0300","F L B' U U"],
+[5,"B","3005aa095050a0500000c51a0000a00005090c006005000352a000","U U R B' U"],
+[5,"B","003a636a0a035c05055039430500a60e0530300c03093cc051b000","D R' F' D F'"],
+[6,"B","00000003aa000000b000a0206c05a00009aac60305000000010cd0","F R U L' D F"],
+[6,"B","0a03a00ac0060060035c0a80035aa67003c000c05060000a02ca53","R F' R' D D F"]];
+const CHANGED=[0,1,2,3,4,5,6,7,8,9,12,13,14,15,18,19]; // 3面ルールで差し替えたステージ(初版の星は引き継がない)
+{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const HUE={U:'#f3f7fc',R:'#e0363c',F:'#2fae52',D:'#ffd21f',L:'#ff8420',B:'#2b87e3'},ROAD='#4b4e5e',LIT='#9a2cff';
+const JP={U:'上(白)',R:'右(赤)',F:'手前(緑)',D:'下(黄)',L:'左(オレンジ)',B:'奥(青)'};
+const hex=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+
+/* ---- 保存(この端末だけ) ---- */
+let save={best:{},stage:0,snd:true};
+try{const now=localStorage.getItem('michicube4'),o=JSON.parse(now||localStorage.getItem('michicube')||'{}');if(!now&&o.best)CHANGED.forEach(i=>delete o.best[i]);Object.assign(save,o)}catch(e){}
+const store=()=>{try{localStorage.setItem('michicube4',JSON.stringify(save))}catch(e){}};
+
+/* ---- 音 ---- */
+let ac;const beep=(f,t=0,d=.09,v=.12,ty='triangle')=>{if(!save.snd)return;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume();
+  const o=ac.createOscillator(),g=ac.createGain(),s=ac.currentTime+t;o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g).connect(ac.destination);o.start(s);o.stop(s+d)}catch(e){}};
+
+/* ---- 行列(列優先) ---- */
+const mul=(a,b)=>{const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o};
+const basis=(x,y,z,p)=>new Float32Array([...x,0,...y,0,...z,0,...p,1]);
+const spin=(n,a)=>{const c=Math.cos(a),s=Math.sin(a),f=v=>add(add(v.map(k=>k*c),cross(n,v),s),n,dot(n,v)*(1-c));return basis(f([1,0,0]),f([0,1,0]),f([0,0,1]),[0,0,0])};
+const xf=(m,v)=>[0,1,2].map(i=>m[i]*v[0]+m[4+i]*v[1]+m[8+i]*v[2]);
+const unit=v=>{const l=Math.hypot(...v)||1;return v.map(c=>c/l)};
+
+/* ---- WebGL ---- */
+const cv=$('gl'),gl=cv.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:true});
+if(!gl)$('tip').textContent='このブラウザーは3D表示(WebGL)に対応していません。';
+let U={},Q={};
+function initGL(){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);return o},p=gl.createProgram();
+  gl.attachShader(p,sh(gl.VERTEX_SHADER,`attribute vec3 p,n,c;attribute float k;uniform mat4 M,V,P;uniform vec3 G,R;uniform float H;varying vec3 vc;
+void main(){vec4 w=V*M*vec4(p,1.);gl_Position=P*w;vec3 N=normalize(mat3(V)*mat3(M)*n);
+float l=.7+.3*max(dot(N,normalize(vec3(-.35,.8,.6))),0.)+.1*N.z;vec3 q=k<.5?c:k<1.5?G*c:R;vc=mix(q,vec3(1.),H)*l;}`));
+  gl.attachShader(p,sh(gl.FRAGMENT_SHADER,'precision mediump float;varying vec3 vc;void main(){gl_FragColor=vec4(min(vc,1.),1.);}'));
+  gl.linkProgram(p);gl.useProgram(p);
+  for(const u of'MVPGRH')U[u]=gl.getUniformLocation(p,u);
+  ['p','n','c','k'].forEach((a,i)=>{Q[a]=gl.getAttribLocation(p,a);gl.enableVertexAttribArray(Q[a])});
+  gl.enable(gl.DEPTH_TEST);gl.clearColor(0,0,0,0);
+  mesh={};build()}
+// 形づくり:三角形を積むだけの小さなモデラー
+let mesh={};
+function maker(){const d=[];const tri=(a,b,c,col,k=0,n)=>{n=n||unit(cross(add(b,a,-1),add(c,a,-1)));for(const v of[a,b,c])d.push(...v,...n,...col,k)};
+  const poly=(pts,z,col,k)=>{for(let i=1;i<pts.length-1;i++)tri([...pts[0],z],[...pts[i],z],[...pts[i+1],z],col,k,[0,0,1])};
+  const wall=(pts,z0,z1,col,k)=>pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length];tri([...a,z0],[...b,z0],[...b,z1],col,k);tri([...a,z0],[...b,z1],[...a,z1],col,k)});
+  const solid=(pts,z0,z1,col,k=0,top=1,cx=0,cy=0)=>{const t=pts.map(([x,y])=>[cx+(x-cx)*top,cy+(y-cy)*top]);
+    pts.forEach((a,i)=>{const j=(i+1)%pts.length,b=pts[j];tri([...a,z0],[...b,z0],[...t[j],z1],col,k);if(top)tri([...a,z0],[...t[j],z1],[...t[i],z1],col,k)});if(top)poly(t,z1,col,k)};
+  const ring=(x,y,r,n=10,o=0)=>Array.from({length:n},(_,i)=>[x+r*Math.cos(o+i*2*Math.PI/n),y+r*Math.sin(o+i*2*Math.PI/n)]);
+  const box=(x,y,w,h)=>[[x-w/2,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x-w/2,y+h/2]];
+  return{d,tri,poly,wall,solid,ring,box}}
+const rsq=(h,r)=>{const o=[];[[1,1,0],[-1,1,1],[-1,-1,2],[1,-1,3]].forEach(([x,y,q])=>{for(let i=0;i<=4;i++){const a=(q+i/4)*Math.PI/2;o.push([x*(h-r)+r*Math.cos(a),y*(h-r)+r*Math.sin(a)])}});return o};
+const VEC=[[0,1],[1,0],[0,-1],[-1,0]],ONE=[1,1,1],CURB=hex('#ffffff');
+function roadShape(m,g){
+  const n=[0,1,2,3].filter(i=>m>>i&1);if(!n.length)return;
+  const strip=(d,a,b,w,z,c,k)=>{const[x,y]=VEC[d],q=(t,s)=>[x*t+y*s,y*t-x*s];g.poly([q(a,w),q(b,w),q(b,-w),q(a,-w)],z,c,k)};
+  if(n.length===2&&(n[1]-n[0])%2){const i=(m===9)?3:n[0],a=VEC[i],b=VEC[(i+1)%4],cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;
+    const a0=Math.atan2(-b[1]-a[1]+0,0)||0,at=t=>{const A=-Math.PI/2*t,u=[-b[0]/1,-b[1]/1],w=[-a[0],-a[1]];return[u[0]*Math.cos(A)-w[0]*Math.sin(A)*1,u[1]*Math.cos(A)-w[1]*Math.sin(A)]};
+    const arc=(r0,r1,z,c,k,t0=0,t1=1,N=12)=>{for(let j=0;j<N;j++){const u=at(t0+(t1-t0)*j/N),v=at(t0+(t1-t0)*(j+1)/N);const P=(q,r)=>[cx+q[0]*r,cy+q[1]*r];g.poly([P(u,r0),P(u,r1),P(v,r1),P(v,r0)],z,c,k)}};
+    arc(.3,.7,.056,CURB,0);arc(.34,.66,.063,ONE,2);for(const t of[.1,.42,.74])arc(.485,.515,.07,CURB,0,t,t+.16,3)
+  }else{
+    for(const d of n)strip(d,0,.5,.2,.056,CURB,0);if(n.length!==2)g.poly(g.ring(0,0,n.length===1?.26:.2,20),.056,CURB,0);
+    for(const d of n)strip(d,0,.5,.16,.063,ONE,2);if(n.length!==2)g.poly(g.ring(0,0,n.length===1?.22:.16,20),.063,ONE,2);
+    for(const d of n){strip(d,.38,.5,.015,.07,CURB,0);if(n.length<3)strip(d,.14,.27,.015,.07,CURB,0)}}
+}
+const PROP={
+ U(g,x,y,s){g.solid(g.ring(x,y,.025,5),.04,.1,hex('#8a6b5b'));g.solid(g.ring(x,y,.1*s,7),.09,.2*s+.04,hex('#3aa79b'),0,0,x,y);g.solid(g.ring(x,y,.075*s,7),.16*s+.02,.3*s,hex('#e9fbff'),0,0,x,y)},
+ F(g,x,y,s){g.solid(g.ring(x,y,.025,5),.04,.12,hex('#7a4a2a'));g.solid(g.ring(x,y,.075*s,8),.1,.16,hex('#0d7a3a'),0,1.35,x,y);g.solid(g.ring(x,y,.101*s,8),.16,.27*s,hex('#17914a'),0,.45,x,y)},
+ R(g,x,y,s){g.solid(g.ring(x,y,.025,5),.04,.12,hex('#5c2320'));g.solid(g.ring(x,y,.07*s,8),.1,.16,hex('#ff9db4'),0,1.45,x,y);g.solid(g.ring(x,y,.101*s,8),.16,.26*s,hex('#ffc2d0'),0,.4,x,y)},
+ D(g,x,y,s){const c=hex('#1f9e5a');g.solid(g.ring(x,y,.038*s,7),.04,.27*s,c,0,.8,x,y);g.solid(g.box(x,y,.16*s,.035),.12,.155,c);g.solid(g.box(x+.07*s,y,.035,.035),.12,.22*s,c);g.solid(g.box(x-.07*s,y,.035,.035),.12,.19*s,c)},
+ L(g,x,y,s){g.solid(g.ring(x,y,.11*s,7,.4),.04,.11,hex('#b5451b'),0,.85,x,y);g.solid(g.ring(x,y,.085*s,7,.2),.11,.2*s,hex('#cf5a24'),0,.8,x,y);g.solid(g.ring(x,y,.07*s,7),.2*s,.225*s,hex('#ffd0a0'),0,.95,x,y)},
+ B(g,x,y,s){g.solid([[x-.1*s,y],[x-.05*s,y-.04],[x+.06*s,y-.04],[x+.11*s,y],[x+.06*s,y+.04],[x-.05*s,y+.04]],.05,.1,hex('#ffffff'));
+  for(const o of[-.004,.004]){const a=[x-.07*s,y+o,.12],b=[x+.05*s,y+o,.12],c=[x-.01,y+o,.3*s];o<0?g.tri(a,b,c,hex('#ff5a5f')):g.tri(b,a,c,hex('#ff5a5f'))}}
+};
+function up(name,g){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(g.d),gl.STATIC_DRAW);mesh[name]={b,n:g.d.length/10}}
+function build(){
+  let g=maker();{const c=hex('#262833'),h=.497,b=.44,q=[[0,1,2],[1,2,0],[2,0,1]];
+    for(const[X,Y,Z]of q)for(const s of[-1,1]){const v=(x,y,z)=>{const o=[0,0,0];o[X]=x;o[Y]=y;o[Z]=z*s;return o};let a=[v(-b,-b,h),v(b,-b,h),v(b,b,h),v(-b,b,h)];if(s<0)a.reverse();g.tri(a[0],a[1],a[2],c);g.tri(a[0],a[2],a[3],c);
+      for(const t of[-1,1]){let e=[v(-b,b*t,h),v(b,b*t,h),v(b,h*t,b),v(-b,h*t,b)];if(s*t<0)e.reverse();g.tri(e[0],e[1],e[2],c);g.tri(e[0],e[2],e[3],c)}}}
+  up('body',g);
+  for(let m=0;m<16;m++){g=maker();const o=rsq(.468,.09);g.wall(o,-.02,.05,[.82,.82,.82],1);g.poly(o,.05,ONE,1);roadShape(m,g);up('t'+m,g)}
+  for(const f of FACES)for(let v=0;v<3;v++){g=maker();const p=PROP[f];if(v===0)p(g,.335,.335,1);if(v===1){p(g,-.02,.08,1.35);p(g,.27,-.2,1);p(g,-.28,-.22,.85)}if(v===2)p(g,.34,.34,.8);up(f+v,g)}
+  g=maker();g.solid(g.ring(0,0,.27,20),.05,.085,hex('#ffffff'));g.solid(g.box(0,0,.3,.26),.085,.27,hex('#fff4dc'));g.solid(g.box(0,0,.38,.34),.27,.46,hex('#9a2cff'),0,.12);g.solid(g.box(0,-.135,.08,.02),.085,.2,hex('#7a4a2a'));g.solid(g.box(.1,.05,.06,.06),.3,.48,hex('#e8e2f5'));up('home',g);
+  g=maker();g.solid(g.ring(0,0,.27,20),.05,.085,hex('#ffffff'));g.solid(g.ring(0,0,.17,20),.085,.12,hex('#ffc21a'));g.solid(g.ring(0,0,.022,6),.12,.78,hex('#2b2d38'));
+  for(let r=0;r<3;r++)for(let c=0;c<4;c++){const x=.02+c*.095,z=.46+r*.1,w=(r+c)%2?hex('#ffffff'):hex('#1f2340'),y=.02*Math.sin(c*1.6),y2=.02*Math.sin(c*1.6+1.6);const a=[x,y,z],b=[x+.095,y2,z],e=[x+.095,y2,z+.1],d=[x,y,z+.1];g.tri(a,b,e,w);g.tri(a,e,d,w);g.tri(b,a,d,w);g.tri(b,d,e,w)}up('flag',g);
+  g=maker();{const c=hex('#ff2f55');for(const x of[-.07,.07])for(const y of[-.09,.09])g.solid(g.box(x,y,.03,.06),0,.05,hex('#15161d'));g.solid(g.box(0,0,.15,.29),.03,.1,c);g.solid(g.box(0,-.02,.13,.17),.1,.165,hex('#cfefff'),0,.8,0,-.02);g.solid(g.box(0,-.02,.1,.13),.165,.18,c)}up('car',g);
+}
+
+/* ---- 状態 ---- */
+const T=[];                      // 54マス {c:色, m:元の道, r:回転, id}
+const masksOf=()=>Uint8Array.from(T,t=>rot(t.m,t.r));
+[...FACES].forEach(f=>{for(let i=0;i<9;i++)T.push({c:f,m:0,r:0,id:T.length})});
+let L=null,queue=[],anim=null,hist=[],lit=new Set,path=null,won=false,shown=false,drive=null,hinted=false,early=false,snap=null,smart=null,four=[],fresh=false;
+let yaw=.62,pit=.52,ty=yaw,tp=pit,dirty=true;
+const applyMove=m=>{const o=T.map(t=>({...t}));for(const[i,t,k]of MOVES[m])T[t]={...o[i],r:(o[i].r+k)%4}};
+const trace=()=>{const r=route(masksOf(),L.s,L.g);const grew=r.lit.size>lit.size;lit=r.lit;path=r.path;early=r.early;return grew};
+const setMasks=a=>a.forEach((m,i)=>{T[i].m=m;T[i].r=0});
+const paint=s=>s.forEach((c,i)=>T[i].c=c);
+function load(l,keep){
+  L=l;queue=[];anim=null;hist=[];won=shown=false;drive=null;hinted=false;four=[];lit=new Set;
+  if(keep&&snap&&!smart)paint(snap);snap=T.map(t=>t.c);setMasks(L.masks);trace();
+  $('win').hidden=true;$('tStage').textContent=L.no==null?'ランダム':'ステージ'+(L.no+1);
+  $('tPar').textContent='最短 '+L.par+' 手';say(L.no===0&&!smart?'マスを横や縦にスワイプすると、その列が回ります。旗の面も入れて3面以上通って、家から旗までつなごう':'');
+  // 出発とゴールが見える向きへ
+  const a=SLOT[L.g].n;ty=L.g===4+36?-.62:.62;tp=a[1]<0?-.52:.52;hud()}
+function stage(i){i=Math.min(i,LEVELS.length-1);const[par,g,ms,sol]=LEVELS[i];save.stage=i;store();
+  load({no:i,par,s:22,g:4+9*FACES.indexOf(g),masks:[...ms].map(c=>parseInt(c,16)),sol:sol.split(' ').map(mvParse)})}
+function random(d){const R=rng(Math.random()*2**31|0);let l;while(!l)l=tryLevel(d,R,DIFF[d]);load({...l,rand:d})}
+const say=t=>$('tip').textContent=t;
+function hud(){$('nMv').textContent=hist.length;$('bUndo').disabled=!!smart||!hist.length||won;$('bHint').disabled=won;net();dirty=true}
+
+/* ---- 回す ---- */
+function turn(m,undo){if(anim&&anim.hint)anim=null;
+  if(won&&!smart)return;
+  queue.push({m,undo})}
+function done({m,undo}){
+  applyMove(m);if(undo)hist.pop();else if(!won)hist.push(m);
+  if(won){if(shown&&smart){four=four[0]===m?[...four,m]:[m];if(four.length===4)next()}hud();return}
+  if(trace())beep(660,0,.12,.1);say(early?'旗に着きましたが、2面しか通っていません。もう1面通る道にしてください':'');
+  if(path){won=true;startDrive()}
+  hud()}
+function startDrive(){
+  const P=[];path.forEach((s,i)=>{const S=SLOT[s],o=add(S.p,S.n,.565),D=k=>add(o,S.dir[k],.5),dirTo=t=>ADJ[s].findIndex(([x,e],d)=>x===t&&masksOf()[s]>>d&1&&masksOf()[t]>>e&1);
+    const a=i?dirTo(path[i-1]):-1,b=i<path.length-1?dirTo(path[i+1]):-1,N=10;
+    for(let j=0;j<N;j++){const t=j/N;let q;
+      if(a<0)q=add(o,S.dir[b],.5*t);else if(b<0)q=add(o,S.dir[a],.5*(1-t));
+      else if((a+b)%2){const c=add(add(o,S.dir[a],.5),S.dir[b],.5),A=t*Math.PI/2;q=add(add(c,S.dir[b],-.5*Math.cos(A)),S.dir[a],-.5*Math.sin(A))}
+      else q=t<.5?add(o,S.dir[a],.5-t):add(o,S.dir[b],t-.5);
+      P.push({q,n:S.n})}});
+  drive={P,t:0};[523,659,784].forEach((f,i)=>beep(f,i*.09,.16))}
+function result(){if(shown)return;shown=true;drive=null;
+  const n=hist.length,s=n<=L.par&&!hinted?3:n<=L.par*2+1?2:1;
+  if(L.no!=null){save.best[L.no]=Math.max(save.best[L.no]||0,s);store()}
+  $('stars').innerHTML=[1,2,3].map(i=>`<svg class="st ${i<=s?'on':''}" viewBox="0 0 24 24"><path d="M12 2l3 6.600 7 .8-5.200 4.800L18.300 21 12 17.500 5.700 21l1.500-6.800L2 9.400l7-.8z"/></svg>`).join('');
+  $('tWin').textContent=`${n}手でつながりました(最短${L.par}手)`+(smart?'。同じ面を4回まわすと次へ':'');
+  $('wNext').textContent=L.no===LEVELS.length-1?'ランダムへ':'次の道へ';$('win').hidden=false;if(!smart)$('wNext').focus({preventScroll:true});
+  [784,988,1175,1568].forEach((f,i)=>beep(f,i*.11,.25));dirty=true}
+const next=()=>L.no==null?random(L.rand):L.no===LEVELS.length-1?random(4):stage(L.no+1);
+function hint(){if(won||anim||queue.length)return;hinted=true;
+  let s=solve(masksOf(),L.s,L.g,5);
+  if(!s){const a=[...L.sol];for(const m of hist)a[0]===m?a.shift():a.unshift(m^1);s=a} // 逆にたどれば必ず解ける
+  const m=s[0],f=FACES[m>>1],n=SLOT[(m>>1)*9+4].n;
+  const v=xf(view(),n);if(v[2]<.3){if(n[1])tp=.55*n[1];else{ty=Math.atan2(n[0],n[2])-.5}}
+  anim={hint:1,m,t:0,d:1500};say(`${JP[f]}の面を${m&1?'反時計回り':'時計回り'}に。あと${s.length}手`);dirty=true}
+
+/* ---- 描画 ---- */
+const view=()=>mul(spin([1,0,0],pit),spin([0,1,0],-yaw));
+let W=1,H=1,proj,dist=9;
+function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2.5);W=r.width||1;H=r.height||1;cv.width=W*d;cv.height=H*d;
+  const f=1/Math.tan(.26),a=W/H;dist=Math.max(2.8*f,2.5*f/a)+.6;
+  proj=new Float32Array([f/a,0,0,0,0,f,0,0,0,0,-(2*dist+1)/9,-1,0,0,-(dist+5)*(dist-4)*2/9,0]);dirty=true}
+function camera(){const v=view();v[14]=-dist;return v}
+function draw(name,M,g=ONE,r=ONE,h=0){const o=mesh[name];gl.bindBuffer(gl.ARRAY_BUFFER,o.b);
+  const s=40;gl.vertexAttribPointer(Q.p,3,gl.FLOAT,false,s,0);gl.vertexAttribPointer(Q.n,3,gl.FLOAT,false,s,12);gl.vertexAttribPointer(Q.c,3,gl.FLOAT,false,s,24);gl.vertexAttribPointer(Q.k,1,gl.FLOAT,false,s,36);
+  gl.uniformMatrix4fv(U.M,false,M);gl.uniform3fv(U.G,g);gl.uniform3fv(U.R,r);gl.uniform1f(U.H,h);gl.drawArrays(gl.TRIANGLES,0,o.n)}
+const COL=Object.fromEntries(Object.entries(HUE).map(([k,v])=>[k,hex(v)])),cR=hex(ROAD),cL=hex(LIT),I=spin([0,0,1],0);
+const BASE=SLOT.map(s=>[0,1,2,3].map(r=>basis(s.dir[(1+r)%4],s.dir[r],s.n,add(s.p,s.n,.5))));
+const CUB=[];for(let x=-1;x<2;x++)for(let y=-1;y<2;y++)for(let z=-1;z<2;z++)CUB.push([x,y,z]);
+function render(){
+  gl.viewport(0,0,cv.width,cv.height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(U.V,false,camera());gl.uniformMatrix4fv(U.P,false,proj);
+  let A=null,n=null,gl0=0;if(anim){n=FN[anim.m>>1];const s=anim.m&1?1:-1,t=anim.t;
+    const a=anim.hint?.55*Math.max(0,Math.sin(t*Math.PI*4)):1-(1-t)**3;A=spin(n,s*a*Math.PI/2);if(anim.hint)gl0=.28}
+  const mv=p=>A&&dot(p,n)>.5;
+  for(const p of CUB){const M=basis([1,0,0],[0,1,0],[0,0,1],p);draw('body',mv(p)?mul(A,M):M)}
+  T.forEach((t,i)=>{const S=SLOT[i],on=mv(S.p),B=BASE[i][t.r],M=on?mul(A,B):B,h=on?gl0:0;
+    draw('t'+t.m,M,COL[t.c],lit.has(i)?cL:cR,h);
+    if(i===L.s)draw('home',M,ONE,ONE,h);else if(i===L.g)draw('flag',M,ONE,ONE,h);
+    else if(!t.m)draw(t.c+1,M,ONE,ONE,h);else{let q=t.id%4;const e=(t.m>>((q+0)%4)&1)&&(t.m>>((q+1)%4)&1)?2:0;draw(t.c+e,mul(M,spin([0,0,1],-q*Math.PI/2)),ONE,ONE,h)}});
+  if(drive){const P=drive.P,k=Math.min(drive.t,P.length-1.01),i=k|0,f=k-i,at=j=>P[Math.max(0,Math.min(P.length-1,j))];
+    let n=[0,0,0];for(let j=-2;j<=3;j++)n=add(n,at(i+j).n);n=unit(n);
+    const p=add(at(i).q.map(v=>v*(1-f)),at(i+1).q,f);let fw=add(at(i+2).q,at(i-1).q,-1);fw=unit(add(fw,n,-dot(fw,n)));
+    draw('car',basis(cross(fw,n),fw,n,p));drive.n=n}
+}
+let last=0;
+function tick(now){const dt=Math.min(50,now-last);last=now;requestAnimationFrame(tick);if(!gl||gl.isContextLost()||!L)return;
+  if(!anim&&queue.length){anim={...queue.shift(),t:0};beep(190+anim.m*9,0,.06,.1,'square')}
+  if(anim){anim.t+=dt/(anim.hint?anim.d:calm?1:queue.length>1?55:queue.length?90:170);dirty=true;if(anim.hint&&queue.length)anim=null;else if(anim.t>=1){const a=anim;anim=null;if(!a.hint)done(a)}}
+  if(drive){drive.t+=dt*(calm?1:Math.max(.022,drive.P.length/6000));dirty=true;if(drive.n&&!drag){ty=Math.atan2(drive.n[0],drive.n[2])+.25;if(Math.abs(drive.n[1])>.95)ty=yaw;tp=Math.asin(Math.max(-1,Math.min(1,drive.n[1])))*.75+.22}
+    if(drive.t>=drive.P.length+6)result()}
+  const dy=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw)),e=calm?1:1-Math.exp(-dt/110);
+  if(Math.abs(dy)+Math.abs(tp-pit)>.001){yaw+=dy*e;pit+=(tp-pit)*e;dirty=true}
+  if(dirty){dirty=false;render()}}
+
+/* ---- 指とキー ---- */
+let drag=null;
+function pick(x,y){const V=view(),inv=v=>[0,1,2].map(i=>V[i*4]*v[0]+V[i*4+1]*v[1]+V[i*4+2]*v[2]),f=1/Math.tan(.26);
+  const o=inv([0,0,dist]),d=inv([(x/W*2-1)*W/H/f,(1-y/H*2)/f,-1]);let b=null;
+  FN.forEach((n,i)=>{const c=dot(d,n);if(c>=0)return;const t=(1.54-dot(o,n))/c,p=add(o,d,t),u=dot(p,FR[i]),v=dot(p,FU[i]);
+    if(Math.abs(u)<1.5&&Math.abs(v)<1.5&&(!b||t<b.t))b={t,s:i*9+Math.round(1-v)*3+Math.round(u+1),p}});return b}
+const pos=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+cv.addEventListener('pointerdown',e=>{if(drag)return;if(won&&!shown&&drive){result();return}try{cv.setPointerCapture(e.pointerId)}catch(_){}const[x,y]=pos(e);drag={id:e.pointerId,x,y,hit:smart||won?null:pick(x,y),mode:0}});
+cv.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=pos(e),dx=x-drag.x,dy=y-drag.y;
+  if(!drag.mode){if(Math.hypot(dx,dy)<14)return;drag.mode=2;
+    if(drag.hit){const S=SLOT[drag.hit.s],V=view();let b=null;S.dir.forEach(d=>{const v=xf(V,d),l=Math.hypot(v[0],v[1])||1,q=(v[0]*dx-v[1]*dy)/l;if(!b||q>b.q)b={q,d}});
+      const a=cross(S.n,b.d),c=Math.round(dot(S.p,a));
+      if(c){const ax=a.map(v=>v*c),f=FN.findIndex(n=>dot(n,ax)>.5);turn(f*2+(c>0?1:0));drag.mode=1}}}
+  if(drag.mode===2){ty=yaw=yaw-dx*.009;tp=pit=Math.max(-1.35,Math.min(1.35,pit+dy*.009));drag.x=x;drag.y=y;dirty=true}});
+const end=e=>{if(drag&&e.pointerId===drag.id)drag=null};
+cv.addEventListener('pointerup',end);cv.addEventListener('pointercancel',end);
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||document.querySelector('dialog[open]'))return;const f=FACES.indexOf(e.key.toUpperCase());
+  if(f>=0&&e.key.length===1&&!smart)turn(f*2+(e.shiftKey?1:0));
+  else if(e.target===cv&&e.key.startsWith('Arrow')){e.preventDefault();const k=e.key;if(k==='ArrowLeft')ty-=.4;if(k==='ArrowRight')ty+=.4;if(k==='ArrowUp')tp=Math.min(1.35,tp+.35);if(k==='ArrowDown')tp=Math.max(-1.35,tp-.35)}
+  else if(e.key==='Backspace'){e.preventDefault();undo()}});
+const undo=()=>{if(!smart&&!won&&!anim&&!queue.length&&hist.length)turn(hist[hist.length-1]^1,true)};
+
+/* ---- 展開図 ---- */
+const NET={U:[3,0],L:[0,3],F:[3,3],R:[6,3],B:[9,3],D:[3,6]};
+function net(){const E=[[5,0],[10,5],[5,10],[0,5]];
+  $('net').innerHTML=T.map((t,i)=>{const[a,b]=NET[FACES[i/9|0]],x=(a+i%9%3)*10,y=(b+(i%9/3|0))*10,m=rot(t.m,t.r),n=[0,1,2,3].filter(d=>m>>d&1);
+    const p=n.length===2?`M${E[n[0]]}Q5 5 ${E[n[1]]}`:n.map(d=>`M5 5L${E[d]}`).join('');
+    const mk=i===L.s?'<path d="M1.500 5.200L5 1.800l3.500 3.400V8.500h-7z" fill="#9a2cff" stroke="#fff" stroke-width=".8"/>':i===L.g?'<circle cx="5" cy="5" r="3.600" fill="#1f2340" stroke="#fff" stroke-width=".8"/><path d="M4 7.200V2.800l3 1.300-3 1.300" fill="#fff" stroke="#fff" stroke-width=".7"/>':'';
+    return`<g transform="translate(${x} ${y})"><rect class="t" x=".3" y=".3" width="9.400" height="9.400" fill="${HUE[t.c]}"/><path d="${p}" fill="none" stroke="${lit.has(i)?LIT:ROAD}" stroke-width="${lit.has(i)?3.4:2.8}" stroke-linecap="round"/>${mk}</g>`}).join('')}
+
+$('net').onclick=e=>{const g=e.target.closest('g'),i=g?[...$('net').children].indexOf(g):-1;if(i<0)return;const n=FN[i/9|0];if(n[1])tp=.95*n[1];else{ty=Math.atan2(n[0],n[2])+.3;tp=.35}};
+/* ---- ボタン ---- */
+$('bUndo').onclick=undo;$('bReset').onclick=$('wAgain').onclick=()=>load(L,true);$('bHint').onclick=hint;$('wNext').onclick=next;
+$('bFlip').onclick=()=>{ty=yaw+Math.PI;tp=-pit};
+const snd=()=>{$('wav').style.opacity=save.snd?1:0;$('bSnd').setAttribute('aria-pressed',save.snd)};$('bSnd').onclick=()=>{save.snd=!save.snd;store();snd();beep(660)};snd();
+$('bStage').onclick=()=>{$('lv').innerHTML=LEVELS.map((l,i)=>`<button data-l="${i}" aria-current="${L.no===i}" aria-label="ステージ${i+1}、最短${l[0]}手、星${save.best[i]||0}">${i+1}<small>${'★'.repeat(save.best[i]||0)}</small></button>`).join('');$('dStage').showModal()};
+$('dStage').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.l)stage(+b.dataset.l);if(b.dataset.r)random(+b.dataset.r);$('dStage').close()};
+document.querySelectorAll('#dBt [data-x]').forEach(b=>b.onclick=()=>$('dBt').close());
+
+/* ---- スマートキューブ ---- */
+const u16=x=>`0000${x}-0000-1000-8000-00805f9b34fb`,msg=t=>$('msg').textContent=t;
+const pol=document.permissionsPolicy||document.featurePolicy;
+function btWhy(){const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.test(navigator.platform)&&navigator.maxTouchPoints>1);
+  if(!navigator.bluetooth&&ios)return'iPhoneとiPadの標準ブラウザーはBluetooth接続に対応していません。このゲームのHTMLファイルをhttpsのサイトに置き、Bluetooth対応ブラウザー(Bluefyなど)で開くと接続できます。';
+  let framed=false;try{framed=self!==top}catch(e){framed=true}
+  if(framed&&(!navigator.bluetooth||(pol&&pol.allowsFeature&&!pol.allowsFeature('bluetooth'))))return'このページの中ではブラウザーがBluetoothを許可していません。ゲームのHTMLファイルをパソコンのChromeかEdgeで直接開くと接続できます。画面のスワイプでは、このまま遊べます。';
+  if(!navigator.bluetooth)return'このブラウザーはBluetooth接続に対応していません。パソコンかAndroidのChrome、またはEdgeで開いてください。';
+  return''}
+let ganLib;const loadGan=()=>ganLib=ganLib||import('https://cdn.jsdelivr.net/npm/gan-web-bluetooth@3.0.2/+esm').catch(e=>{ganLib=null;throw e});
+function btUI(){$('btOff').hidden=!!smart;$('btOn').hidden=!smart;$('dot').hidden=!smart;const w=btWhy();$('btNg').hidden=!w;$('btNg').textContent=w;$('btOk').hidden=!!w;hud()}
+$('bBt').onclick=()=>{msg('');$('fMac').hidden=true;btUI();$('dBt').showModal();if(!btWhy())loadGan().catch(()=>{})};
+let macDone=null;
+$('fMac').onsubmit=e=>{e.preventDefault();const h=$('iMac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(h.length!==12)return msg('12桁の英数字(0〜9、A〜F)で入力してください。');$('fMac').hidden=true;msg('接続しています…');macDone&&macDone(h.match(/../g).join(':'));macDone=null};
+const askMac=()=>new Promise(r=>{macDone&&macDone(null);macDone=r;$('fMac').hidden=false;msg('');$('iMac').focus()});
+$('dBt').addEventListener('close',()=>{if(macDone){macDone(null);macDone=null}$('fMac').hidden=true});
+const onMove=s=>{if(!smart)return;const f=FACES.indexOf(s[0]);if(f<0)return;const m=f*2+(s[1]==="'"?1:0);turn(m);if(s[1]==='2')turn(m)};
+const solved=()=>[...FACES].flatMap(f=>Array(9).fill(f));
+const onFacelets=s=>{if(fresh&&/^[URFDLB]{54}$/.test(s)){fresh=false;while(anim||queue.length){const a=anim||queue.shift();anim=null;if(!a.hint)done(a)}paint([...s]);snap=[...s];hud()}};
+async function gatt(opt,svc){const dev=await navigator.bluetooth.requestDevice(opt);msg('接続しています…');const s=await dev.gatt.connect();return{dev,s:await s.getPrimaryService(svc)}}
+const listen=async(c,f)=>{c.addEventListener('characteristicvaluechanged',e=>f(new Uint8Array(e.target.value.buffer,e.target.value.byteOffset,e.target.value.byteLength)));await c.startNotifications()};
+const BRAND={
+ async gan(){const lib=await loadGan();const c=await lib.connectGanCube(async(d,again)=>again?askMac():null);
+  c.events$.subscribe(e=>{if(e.type==='MOVE')onMove(e.move);else if(e.type==='FACELETS')onFacelets(e.facelets);else if(e.type==='DISCONNECT')lost()});
+  return{name:c.deviceName,cut:()=>c.disconnect(),ready:()=>c.sendCubeCommand({type:'REQUEST_FACELETS'}).catch(()=>{})}},
+ async giiker(){const{dev,s}=await gatt({filters:[{namePrefix:'Gi'},{namePrefix:'Mi Smart'},{namePrefix:'Hi-'}],optionalServices:[u16('aadb')]},u16('aadb'));
+  const c=await s.getCharacteristic(u16('aadc'));await listen(c,b=>onMove(giiker(b)));return wrap(dev)},
+ async gocube(){const id=n=>`6e40000${n}-b5a3-f393-e0a9-e50e24dcca9e`,{dev,s}=await gatt({filters:[{namePrefix:'GoCube'},{namePrefix:'Rubik'}],optionalServices:[id(1)]},id(1));
+  await listen(await s.getCharacteristic(id(3)),b=>gocube(b).forEach(onMove));return wrap(dev)},
+ async moyu(){const id=n=>`0783b03e-7735-b5a0-1760-a305d2795cb${n}`,{dev,s}=await gatt({filters:[{namePrefix:'WCU_MY3'}],optionalServices:[id(0)]},id(0));
+  const rx=await s.getCharacteristic(id(1)),tx=await s.getCharacteristic(id(2)),nm=(dev.name||'').trim(),x=nm.match(/_([0-9A-F]{2})([0-9A-F]{2})$/i);
+  let cand=x?['02','00','01'].map(h=>`CF:30:16:${h}:${x[1]}:${x[2]}`):[],key=null,cnt=-1,hit=null,q=Promise.resolve();
+  try{const m=localStorage.getItem('michicube-mac:'+nm);if(m)cand=[m,...cand.filter(c=>c!==m)]}catch(e){}
+  let keys=cand.map(m=>[m,moyuKey(m)]);
+  const send=(k,op)=>q=q.then(()=>tx.writeValue(moyuPack(k,[op,...Array(19).fill(0)]))).catch(()=>{}),ask=k=>{for(let i=0;i<2;i++)for(const op of[161,163,164])send(k,op)}; // V11は2回聞かれるまで黙っている
+  await listen(rx,raw=>{
+    if(!key){const f=keys.find(([,k])=>{const r=moyuRead(k,raw);return r&&r.face});if(!f)return;key=f[1];try{localStorage.setItem('michicube-mac:'+nm,f[0])}catch(e){}hit&&hit()}
+    const r=moyuRead(key,raw);if(!r)return;
+    if(r.face){if(cnt<0)cnt=r.cnt;onFacelets(r.face)}
+    if(r.moves&&cnt>=0){const n=Math.min((r.cnt-cnt)&255,5);cnt=r.cnt;for(let i=n-1;i>=0;i--)if(r.moves[i])onMove(r.moves[i])}}); // 届かなかった手も履歴から補う
+  const tryAll=async()=>{for(let n=0;n<2&&!key;n++)for(const[,k]of keys){if(key)break;await new Promise(ok=>{hit=ok;ask(k);setTimeout(ok,1800)})}};
+  await tryAll();
+  if(!key){const m=await askMac();if(m){keys=[[m,moyuKey(m)]];await tryAll()}}
+  if(!key){dev.gatt.disconnect();throw Error('MAC')}
+  const poll=setInterval(()=>send(key,164),60000);dev.addEventListener('gattserverdisconnected',()=>clearInterval(poll));
+  return{...wrap(dev),ready:()=>ask(key)}},
+ async qiyi(){const{dev,s}=await gatt({filters:[{namePrefix:'QY-QYSC'},{namePrefix:'XMD-TornadoV4'}],optionalServices:[u16('fff0')]},u16('fff0'));
+  const c=await s.getCharacteristic(u16('fff6')),x=(dev.name||'').trim().match(/([0-9A-F]{4})$/i);
+  const mac=x?`CC:${/^XMD/.test(dev.name)?'A6':/^QY-QYSC-A/.test(dev.name)?'A2':'A3'}:00:00:${x[1].slice(0,2)}:${x[1].slice(2)}`:await askMac();if(!mac)throw Error('MAC');
+  const send=b=>c.writeValue(qiyiPack(b)).catch(()=>{});let seen=-1,chain=Promise.resolve();
+  await listen(c,raw=>{const r=qiyiRead(raw);if(!r)return;if(r.ack)chain=chain.then(()=>send(r.ack));if(r.face)onFacelets(r.face);if(r.move&&r.t!==seen){seen=r.t;onMove(r.move)}});
+  await send([...Array(11).fill(0),...mac.split(':').map(h=>parseInt(h,16)).reverse()]);return wrap(dev)}
+};
+const wrap=dev=>{dev.addEventListener('gattserverdisconnected',lost);return{name:dev.name,cut:()=>dev.gatt.disconnect()}};
+function lost(){if(!smart)return;smart=null;btUI();msg('キューブとの接続が切れました。');say('キューブとの接続が切れました')}
+let busy=false;
+$('btOk').onclick=async e=>{const b=e.target.closest('[data-b]');if(!b||busy)return;busy=true;msg('キューブを1回まわして起こし、一覧から選んでください…');
+  try{const c=await BRAND[b.dataset.b]();queue=[];if(anim)anim=null;paint(solved());smart=c;fresh=true;load(L);if(c.ready)await c.ready();btUI();msg((c.name||'キューブ')+' に接続しました')}
+  catch(x){const n=x&&x.name;msg(n==='NotFoundError'?'キューブが選ばれませんでした。':n==='SecurityError'?'このページではBluetoothが許可されていません。HTMLファイルをChromeで直接開いてください。':'接続できませんでした。他のアプリとの接続を切り、キューブを1回まわしてからもう一度お試しください。')}
+  busy=false};
+$('btSync').onclick=()=>{paint(solved());snap=solved();hud();msg('色を合わせました')};
+$('btCut').onclick=()=>{const c=smart;lost();try{c&&c.cut()}catch(e){}};
+/*PROTO*/
+// GiiKER:20バイト。18バイト目が0xA7なら鍵表で復号し、16バイト目が直前の手
+function giiker(b){let d=[...b];if(d.length<20)return'';if(d[18]===0xa7){const k=[176,81,104,224,86,137,237,119,38,26,193,161,210,126,150,81,93,13,236,249,89,235,88,24,113,81,214,131,130,199,2,169,39,165,171,41],p=d[19]>>4,q=d[19]&15;d=d.map((v,i)=>(v+k[p+i]+k[q+i])&255)}
+  return('?BDLURF'[d[16]>>4]||'?')+({1:'',2:'2',3:"'",9:'2'}[d[16]&15]||'')}
+// GoCube:2A 長さ 種別(1=回転) [面*2+向き, 中心の向き]… 検査 0D 0A
+const gocube=b=>{const o=[];if(b[0]===0x2a&&b[2]===1)for(let i=3;i<b.length-4;i+=2){const f='BFUDRL'[b[i]>>1];if(f)o.push(f+(b[i]&1?"'":''))}return o};
+// QiYi:AES-128 ECB + CRC-16/MODBUS
+const SB=new Uint8Array(256),IS=new Uint8Array(256),xt=a=>((a<<1)^(a&128?27:0))&255,gm=(a,b)=>{let r=0;while(b){if(b&1)r^=a;a=xt(a);b>>=1}return r};
+{let p=1,q=1;do{p=p^xt(p);q^=q<<1;q^=q<<2;q^=q<<4;q&=255;if(q&128)q^=9;const x=q^(q<<1|q>>7)^(q<<2|q>>6)^(q<<3|q>>5)^(q<<4|q>>4);SB[p]=(x^99)&255}while(p!==1);SB[0]=99;SB.forEach((v,i)=>IS[v]=i)}
+const expand=k=>{const w=[...k];for(let i=16,r=1;i<176;i+=4){let t=w.slice(i-4,i);if(i%16===0){t=[SB[t[1]]^r,SB[t[2]],SB[t[3]],SB[t[0]]];r=xt(r)}t.forEach((v,j)=>w[i+j]=w[i-16+j]^v)}return w};
+const aes=(K,b,dec)=>{let s=[...b];const ark=r=>s=s.map((v,i)=>v^K[r*16+i]),mix=c=>{const o=[];for(let x=0;x<4;x++)for(let y=0;y<4;y++)o[x*4+y]=c.reduce((a,k,j)=>a^gm(s[x*4+(y+j)%4],k),0);s=o};
+  if(dec){ark(10);for(let r=9;r>=0;r--){s=s.map((_,i)=>IS[s[(i-4*(i%4)+16)%16]]);ark(r);if(r)mix([14,11,13,9])}}
+  else{ark(0);for(let r=1;r<=10;r++){s=s.map((_,i)=>SB[s[(i+4*(i%4))%16]]);if(r<10)mix([2,3,1,1]);ark(r)}}return s};
+const QK=expand([87,177,249,171,205,90,232,167,156,185,140,231,87,140,81,8]),
+crc=b=>{let c=0xffff;for(const v of b){c^=v;for(let i=0;i<8;i++)c=c&1?(c>>1)^0xa001:c>>1}return c},
+blocks=(b,d)=>{const o=[];for(let i=0;i+16<=b.length;i+=16)o.push(...aes(QK,b.slice(i,i+16),d));return o};
+function qiyiPack(body){const m=[0xfe,body.length+4,...body],c=crc(m);m.push(c&255,c>>8);while(m.length%16)m.push(0);return Uint8Array.from(blocks(m,false))}
+function qiyiRead(raw){const d=blocks([...raw],true);if(d[0]!==0xfe||d[1]<9||d[1]>d.length)return null;const n=d[1];if(crc(d.slice(0,n)))return null;
+  const o={t:((d[3]<<24)|(d[4]<<16)|(d[5]<<8)|d[6])>>>0};
+  if(d[2]===2||(d[2]===3&&d[91]===1))o.ack=d.slice(2,7);
+  if((d[2]===2||d[2]===3)&&n>=34){let f='';for(const v of d.slice(7,34))f+='LRDUFB'[v&15]+'LRDUFB'[v>>4];o.face=f}
+  if(d[2]===3)o.move=[,"L'",'L',"R'",'R',"D'",'D',"U'",'U',"F'",'F',"B'",'B'][d[34]];
+  return o}
+// MoYu32(WeiLong V10/V11 AI):20バイト。先頭16と末尾16を重ねて AES-128 + IV。鍵はMACでずらす
+function moyuKey(mac){const m=mac.split(':').map(h=>parseInt(h,16)).reverse(),mix=a=>a.map((v,i)=>i<6?(v+m[i])%255:v);
+  return{k:expand(mix([21,119,58,92,103,14,45,31,23,103,42,19,155,103,82,87])),iv:mix([17,35,38,37,134,42,44,59,85,6,127,49,126,103,33,87])}}
+const moyuPack=(K,b)=>{b=[...b];for(const o of[0,b.length-16])b.splice(o,16,...aes(K.k,b.slice(o,o+16).map((v,i)=>v^K.iv[i]),false));return Uint8Array.from(b)};
+function moyuRead(K,raw){let b=[...raw];if(b.length<16)return null;for(const o of b.length>16?[b.length-16,0]:[0])b.splice(o,16,...aes(K.k,b.slice(o,o+16),true).map((v,i)=>v^K.iv[i]));
+  const s=b.map(v=>v.toString(2).padStart(8,'0')).join(''),n=(i,l)=>parseInt(s.substr(i,l),2),C='FBUDLR';
+  if(b[0]===163&&b.length>=20){let f='';for(const[j,o]of[2,5,0,3,4,1].entries())for(let i=0;i<8;i++){f+=C[n(8+o*24+i*3,3)]||'?';if(i===3)f+='URFDLB'[j]}
+    return[...FACES].every(c=>f.split(c).length===10)?{face:f,cnt:n(152,8)}:null}
+  if(b[0]===165&&b.length>=16)return{cnt:n(88,8),moves:[0,1,2,3,4].map(i=>{const m=n(96+i*5,5);return m<12?C[m>>1]+(m&1?"'":''):''})};
+  return null}
+/*END*/
+
+/* ---- はじめる ---- */
+if(gl){initGL();cv.addEventListener('webglcontextlost',e=>e.preventDefault());cv.addEventListener('webglcontextrestored',()=>{initGL();size()})}
+const ro=new ResizeObserver(size);ro.observe(cv);size();stage(save.stage|0);
+const hot=window.claude&&window.claude.hot,boot=d=>{if(d&&d.L&&d.v===5){load(d.L);setMasks(d.m);d.r.forEach((r,i)=>T[i].r=r);paint(d.c);snap=d.s;hist=d.h;hinted=d.i;trace();hud()}};
+if(hot){hot.snapshot(()=>won||smart?null:{v:5,L,m:T.map(t=>t.m),r:T.map(t=>t.r),c:T.map(t=>t.c),s:snap,h:hist,i:hinted});hot.ready?hot.ready(boot):boot(hot.data)}
+requestAnimationFrame(tick);
+if(location.hash==='#test')window.__t={T,get L(){return L},get won(){return won},get shown(){return shown},get hist(){return hist},get smart(){return smart},masksOf,stage,turn,pick,view:()=>[yaw,pit],set(y,p){ty=yaw=y;tp=pit=p;dirty=true},solved};
+}
+</script></body></html>
