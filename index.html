@@ -20,10 +20,10 @@ button:active{transform:translateY(2px)}button:disabled{opacity:.4;cursor:defaul
 #app{position:relative;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;max-width:1240px;margin:auto}
 #clouds{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
 header{display:flex;align-items:center;gap:6px;padding:10px 16px 0}
-h1{font-size:clamp(17px,4.8vw,24px);font-weight:900;line-height:1.05;margin:0;margin-right:auto;white-space:nowrap}
+h1{font-size:clamp(15px,4.2vw,24px);font-weight:900;line-height:1.05;margin:0;margin-right:auto;white-space:nowrap}
 header button{padding:4px 10px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
-#dot{width:10px;height:10px;border-radius:9px;background:#23b26b}
+#dot{flex:none;width:10px;height:10px;border-radius:9px;background:#23b26b}
 </style>
 <svg id="clouds" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <g fill="var(--far)"><circle cx="60" cy="600" r="70"/><circle cx="150" cy="620" r="90"/><circle cx="270" cy="600" r="80"/><circle cx="360" cy="630" r="95"/><rect y="620" width="400" height="180"/><path d="M250 150h90a20 20 0 0 0 0-40 34 34 0 0 0-64-10 26 26 0 0 0-26 50z"/></g>
@@ -57,11 +57,13 @@ footer{display:grid;gap:10px;justify-items:center;padding:10px 16px max(14px,env
 #net rect.t{rx:1.5px;stroke:#1f234055;stroke-width:.4}
 #ops{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:100%}
 #ops button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font-size:14px;line-height:1.3;padding:6px 2px;background:var(--soft)}
+#ops #bAim{white-space:nowrap;letter-spacing:-.03em}@media(max-width:389px){#ops{gap:6px}#ops #bAim{font-size:13px;padding-inline:0}}
 @media(min-width:700px){footer{grid-template-columns:1fr auto;justify-items:start;align-items:end}#net{width:290px}#ops{width:auto}#ops button{flex-direction:row;gap:6px;font-size:16px;padding:4px 14px;background:var(--panel)}}
 </style>
 <footer><svg id="net" viewBox="-1 -1 122 92" role="img" aria-label="キューブの展開図"></svg>
 <div id="ops">
 <button id="bUndo"><svg class="i" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10"/></svg>もどす</button>
+<button id="bAim" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg>向きリセット</button>
 <button id="bReset"><svg class="i" viewBox="0 0 24 24"><path d="M5 5v5h5M5.500 10a8 8 0 1 1-1 5"/></svg>最初から</button>
 <button id="bHint"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M8.500 15a6.500 6.500 0 1 1 7 0z"/></svg>ヒント</button>
 <button id="bFlip"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 4 0 0 1 14-2.500M20 12a8 4 0 0 1-14 2.500M18 5v5h-5M6 19v-5h5"/></svg>裏側</button>
@@ -79,11 +81,18 @@ dialog input{font:inherit;font-size:16px;width:100%;min-height:44px;border:2px s
 </style>
 <dialog id="dStage" aria-labelledby="hs"><h2 id="hs">ステージ</h2><p>3面以上を通る道で、家から旗までつなぐとクリアです。家の面と旗の面も数えます。数字が大きいほど、必要な手数が増えます。</p><div id="lv"></div>
 <h3>ランダムな道</h3><div class="row"><button data-r="2">やさしい(2手)</button><button data-r="3">ふつう(3手)</button><button data-r="4">むずかしい(4手)</button></div><button class="x" data-x>閉じる</button></dialog>
+<style>
+.sw{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}.sw button{padding:6px 0 4px;font-size:13px;line-height:1.2;min-height:60px;border:3px solid transparent}
+.sw i{display:block;width:28px;height:28px;margin:0 auto 3px;border-radius:7px;border:1.5px solid #1f2340}.sw [aria-pressed=true]{border-color:var(--road)}.sw button:disabled{opacity:.22}
+</style>
+<dialog id="dAim" aria-labelledby="ha"><h2 id="ha">今の持ち方に合わせる</h2><p>キューブを好きな向きで持ち、上と手前に見えている<b>中央のマスの色</b>を選んでください。</p>
+<h3>上の色</h3><div class="sw" id="swT"></div><h3>手前の色</h3><div class="sw" id="swF"></div>
+<button class="go x" id="aimGo">この向きに合わせる</button><button class="x" style="margin-top:8px" id="aimX">閉じる</button></dialog>
 <dialog id="dBt" aria-labelledby="hb"><h2 id="hb">スマートキューブ</h2>
-<div id="btOff"><p id="btNg" hidden></p><div id="btOk"><p>白を上、緑を手前に持ち、6面そろえた状態で接続してください。機種を選ぶと、近くのキューブの一覧が出ます。</p>
+<div id="btOff"><p id="btNg" hidden></p><div id="btOk"><p>持つ向きは自由です。GiiKERとGoCubeは、6面そろえた状態で接続してください。ほかの機種は、今の色の並びを読み取ります。機種を選ぶと、近くのキューブの一覧が出ます。</p>
 <div class="row"><button data-b="moyu">MoYu WeiLong V10 / V11 AI</button><button data-b="gan">GAN / MoYu AI 2023</button><button data-b="giiker">GiiKER / Mi</button><button data-b="gocube">GoCube / Rubik's Connected</button><button data-b="qiyi">QiYi / XMD</button></div></div></div>
-<div id="btOn" hidden><p>手元のキューブを回すと画面も回ります。白が上、緑が手前の向きを保って持ってください。画面のスワイプは視点の回転だけになります。</p><p>クリア後は、同じ面を同じ向きに4回まわすと次へ進みます。</p>
-<div class="row"><button id="btSync">色がずれた:そろえて押す</button><button id="btCut">切断</button></div></div>
+<div id="btOn" hidden><p>手元のキューブを回すと画面も回ります。<span id="gyNo">白が上、緑が手前の向きを保って持ってください。</span><span id="gyYes" hidden>ジャイロがオンの間は、キューブの傾きも画面に映ります。向きがずれたら「向きリセット」で合わせ直せます。</span>画面のスワイプは視点の回転だけになります。</p><p>クリア後は、同じ面を同じ向きに4回まわすと次へ進みます。</p>
+<div class="row"><button id="btGyro" aria-pressed="true" hidden>ジャイロ:オン</button><button id="btSync">色がずれた:そろえて押す</button><button id="btCut">切断</button></div></div>
 <form id="fMac" hidden><h3>MACアドレスが必要です</h3><p>自動では読み取れませんでした。キューブの公式アプリの機器情報などで確認して入力してください。</p><input id="iMac" autocomplete="off" placeholder="AB:12:34:5D:34:12"><button class="go x">接続を続ける</button></form>
 <p id="msg" role="status"></p><button class="x" data-x>閉じる</button></dialog>
 <script>
@@ -286,7 +295,7 @@ function load(l,keep){
   $('win').hidden=true;$('tStage').textContent=L.no==null?'ランダム':'ステージ'+(L.no+1);
   $('tPar').textContent='最短 '+L.par+' 手';say(L.no===0&&!smart?'マスを横や縦にスワイプすると、その列が回ります。旗の面も入れて3面以上通って、家から旗までつなごう':'');
   // 出発とゴールが見える向きへ
-  const a=SLOT[L.g].n;ty=L.g===4+36?-.62:.62;tp=a[1]<0?-.52:.52;hud()}
+  const a=SLOT[L.g].n;ty=L.g===4+36?-.62:.62;tp=a[1]<0?-.52:.52;if(gyOn()){ty=.4;tp=.45}hud()}
 function stage(i){i=Math.min(i,LEVELS.length-1);const[par,g,ms,sol]=LEVELS[i];save.stage=i;store();
   load({no:i,par,s:22,g:4+9*FACES.indexOf(g),masks:[...ms].map(c=>parseInt(c,16)),sol:sol.split(' ').map(mvParse)})}
 function random(d){const R=rng(Math.random()*2**31|0);let l;while(!l)l=tryLevel(d,R,DIFF[d]);load({...l,rand:d})}
@@ -324,11 +333,27 @@ function hint(){if(won||anim||queue.length)return;hinted=true;
   let s=solve(masksOf(),L.s,L.g,5);
   if(!s){const a=[...L.sol];for(const m of hist)a[0]===m?a.shift():a.unshift(m^1);s=a} // 逆にたどれば必ず解ける
   const m=s[0],f=FACES[m>>1],n=SLOT[(m>>1)*9+4].n;
-  const v=xf(view(),n);if(v[2]<.3){if(n[1])tp=.55*n[1];else{ty=Math.atan2(n[0],n[2])-.5}}
+  const v=xf(view(),n);if(v[2]<.3&&!gyOn()){if(n[1])tp=.55*n[1];else{ty=Math.atan2(n[0],n[2])-.5}}
   anim={hint:1,m,t:0,d:1500};say(`${JP[f]}の面を${m&1?'反時計回り':'時計回り'}に。あと${s.length}手`);dirty=true}
 
 /* ---- 描画 ---- */
-const view=()=>mul(spin([1,0,0],pit),spin([0,1,0],-yaw));
+const view=()=>{const v=mul(spin([1,0,0],pit),spin([0,1,0],-yaw));return gyOn()?mul(v,qMat(gNow)):v};
+// ジャイロ:基準の姿勢 gRef から見た今の姿勢 inv(gRef)*g を、カメラの向きに重ねる(四元数は [w,x,y,z])
+const qMul=(a,b)=>[a[0]*b[0]-a[1]*b[1]-a[2]*b[2]-a[3]*b[3],a[0]*b[1]+a[1]*b[0]+a[2]*b[3]-a[3]*b[2],a[0]*b[2]-a[1]*b[3]+a[2]*b[0]+a[3]*b[1],a[0]*b[3]+a[1]*b[2]-a[2]*b[1]+a[3]*b[0]];
+const qMat=q=>{const s=Math.hypot(q[1],q[2],q[3]);return s<1e-6?spin([0,1,0],0):spin([q[1]/s,q[2]/s,q[3]/s],2*Math.atan2(s,q[0]))};
+let gRef=null,gRaw=null,gTo=[1,0,0,0],gNow=[1,0,0,0];
+const gyOn=()=>!!(smart&&gRef&&save.gyro!==false);
+// センサーの軸は x=右面 y=奥面 z=上面。画面の軸(右・上・手前)へ並べ替える
+function onGyro(w,x,y,z){const l=Math.hypot(w,x,y,z);if(!smart||!(l>.5&&l<2)||save.gyro===false)return;gRaw=[w/l,x/l,z/l,-y/l];if(!gRef){aim();btUI();if($('dBt').open)$('dBt').close();if(!document.querySelector('dialog[open]'))openAim()}
+  gTo=qMul([gRef[0],-gRef[1],-gRef[2],-gRef[3]],gRaw)}
+// 持ち方(上の面・手前の面)を回転にする。行が使う人から見た右・上・手前
+const HOLD={t:0,f:2};
+function holdQ(){const y=FN[HOLD.t],z=FN[HOLD.f],x=cross(y,z),m=[x,y,z],t=x[0]+y[1]+z[2];let q;
+  if(t>0)q=[1+t,z[1]-y[2],x[2]-z[0],y[0]-x[1]];
+  else{const i=x[0]>=y[1]&&x[0]>=z[2]?0:y[1]>=z[2]?1:2,j=(i+1)%3,k=(i+2)%3;q=[m[k][j]-m[j][k],0,0,0];q[1+i]=1+m[i][i]-m[j][j]-m[k][k];q[1+j]=m[i][j]+m[j][i];q[1+k]=m[i][k]+m[k][i]}
+  const l=Math.hypot(...q);return q.map(v=>v/l)}
+function aim(){if(!gRaw)return;const h=holdQ();gRef=qMul(gRaw,[h[0],-h[1],-h[2],-h[3]]);gTo=h;gNow=h;ty=.4;tp=.45;dirty=true}
+const gyReset=()=>{gRef=gRaw=null;gTo=[1,0,0,0];gNow=[1,0,0,0];dirty=true};
 let W=1,H=1,proj,dist=9;
 function size(){const r=cv.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2.5);W=r.width||1;H=r.height||1;cv.width=W*d;cv.height=H*d;
   const f=1/Math.tan(.26),a=W/H;dist=Math.max(2.8*f,2.5*f/a)+.6;
@@ -360,8 +385,10 @@ let last=0;
 function tick(now){const dt=Math.min(50,now-last);last=now;requestAnimationFrame(tick);if(!gl||gl.isContextLost()||!L)return;
   if(!anim&&queue.length){anim={...queue.shift(),t:0};beep(190+anim.m*9,0,.06,.1,'square')}
   if(anim){anim.t+=dt/(anim.hint?anim.d:calm?1:queue.length>1?55:queue.length?90:170);dirty=true;if(anim.hint&&queue.length)anim=null;else if(anim.t>=1){const a=anim;anim=null;if(!a.hint)done(a)}}
-  if(drive){drive.t+=dt*(calm?1:Math.max(.022,drive.P.length/6000));dirty=true;if(drive.n&&!drag){ty=Math.atan2(drive.n[0],drive.n[2])+.25;if(Math.abs(drive.n[1])>.95)ty=yaw;tp=Math.asin(Math.max(-1,Math.min(1,drive.n[1])))*.75+.22}
+  if(drive){drive.t+=dt*(calm?1:Math.max(.022,drive.P.length/6000));dirty=true;if(drive.n&&!drag&&!gyOn()){ty=Math.atan2(drive.n[0],drive.n[2])+.25;if(Math.abs(drive.n[1])>.95)ty=yaw;tp=Math.asin(Math.max(-1,Math.min(1,drive.n[1])))*.75+.22}
     if(drive.t>=drive.P.length+6)result()}
+  if(gyOn()){const s=gNow.reduce((a,v,i)=>a+v*gTo[i],0)<0?-1:1,k=1-Math.exp(-dt/45),n=gNow.map((v,i)=>v+(gTo[i]*s-v)*k),l=Math.hypot(...n)||1;
+    if(gNow.some((v,i)=>Math.abs(v-gTo[i]*s)>.0008)){gNow=n.map(v=>v/l);dirty=true}}
   const dy=Math.atan2(Math.sin(ty-yaw),Math.cos(ty-yaw)),e=calm?1:1-Math.exp(-dt/110);
   if(Math.abs(dy)+Math.abs(tp-pit)>.001){yaw+=dy*e;pit+=(tp-pit)*e;dirty=true}
   if(dirty){dirty=false;render()}}
@@ -396,7 +423,7 @@ function net(){const E=[[5,0],[10,5],[5,10],[0,5]];
     const mk=i===L.s?'<path d="M1.500 5.200L5 1.800l3.500 3.400V8.500h-7z" fill="#9a2cff" stroke="#fff" stroke-width=".8"/>':i===L.g?'<circle cx="5" cy="5" r="3.600" fill="#1f2340" stroke="#fff" stroke-width=".8"/><path d="M4 7.200V2.800l3 1.300-3 1.300" fill="#fff" stroke="#fff" stroke-width=".7"/>':'';
     return`<g transform="translate(${x} ${y})"><rect class="t" x=".3" y=".3" width="9.400" height="9.400" fill="${HUE[t.c]}"/><path d="${p}" fill="none" stroke="${lit.has(i)?LIT:ROAD}" stroke-width="${lit.has(i)?3.4:2.8}" stroke-linecap="round"/>${mk}</g>`}).join('')}
 
-$('net').onclick=e=>{const g=e.target.closest('g'),i=g?[...$('net').children].indexOf(g):-1;if(i<0)return;const n=FN[i/9|0];if(n[1])tp=.95*n[1];else{ty=Math.atan2(n[0],n[2])+.3;tp=.35}};
+$('net').onclick=e=>{if(gyOn())return;const g=e.target.closest('g'),i=g?[...$('net').children].indexOf(g):-1;if(i<0)return;const n=FN[i/9|0];if(n[1])tp=.95*n[1];else{ty=Math.atan2(n[0],n[2])+.3;tp=.35}};
 /* ---- ボタン ---- */
 $('bUndo').onclick=undo;$('bReset').onclick=$('wAgain').onclick=()=>load(L,true);$('bHint').onclick=hint;$('wNext').onclick=next;
 $('bFlip').onclick=()=>{ty=yaw+Math.PI;tp=-pit};
@@ -415,7 +442,17 @@ function btWhy(){const ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(/Mac/.te
   if(!navigator.bluetooth)return'このブラウザーはBluetooth接続に対応していません。パソコンかAndroidのChrome、またはEdgeで開いてください。';
   return''}
 let ganLib;const loadGan=()=>ganLib=ganLib||import('https://cdn.jsdelivr.net/npm/gan-web-bluetooth@3.0.2/+esm').catch(e=>{ganLib=null;throw e});
-function btUI(){$('btOff').hidden=!!smart;$('btOn').hidden=!smart;$('dot').hidden=!smart;const w=btWhy();$('btNg').hidden=!w;$('btNg').textContent=w;$('btOk').hidden=!!w;hud()}
+function btUI(){$('btOff').hidden=!!smart;$('btOn').hidden=!smart;$('dot').hidden=!smart;const w=btWhy();$('btNg').hidden=!w;$('btNg').textContent=w;$('btOk').hidden=!!w;
+  const can=!!smart&&(!!smart.gyro||!!gRef),on=can&&save.gyro!==false;$('btGyro').hidden=!can;$('btGyro').textContent='ジャイロ:'+(on?'オン':'オフ');$('btGyro').setAttribute('aria-pressed',on);
+  $('gyNo').hidden=on;$('gyYes').hidden=!on;$('bAim').hidden=!gyOn();$('bUndo').hidden=gyOn();hud()}
+const CN={U:'白',D:'黄',F:'緑',B:'青',R:'赤',L:'橙'};
+function swUI(){if(HOLD.f%3===HOLD.t%3)HOLD.f=[2,0,1].find(i=>i%3!==HOLD.t%3);
+  for(const[id,k]of[['swT','t'],['swF','f']])$(id).innerHTML=[...'UDFBRL'].map(c=>{const i=FACES.indexOf(c);return`<button type="button" data-i="${i}" aria-pressed="${HOLD[k]===i}" ${k==='f'&&i%3===HOLD.t%3?'disabled':''}><i style="background:${HUE[c]}"></i>${CN[c]}</button>`}).join('')}
+const openAim=()=>{swUI();$('dAim').showModal()};
+for(const[id,k]of[['swT','t'],['swF','f']])$(id).onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;HOLD[k]=+b.dataset.i;swUI();$(id).querySelector('[aria-pressed=true]').focus()};
+$('bAim').onclick=openAim;$('aimX').onclick=()=>$('dAim').close();
+$('aimGo').onclick=()=>{aim();$('dAim').close();say(`${CN[FACES[HOLD.t]]}が上、${CN[FACES[HOLD.f]]}が手前の向きに合わせました`)};
+$('btGyro').onclick=()=>{save.gyro=save.gyro===false;store();gyReset();if(smart&&smart.gyro)smart.gyro(save.gyro);btUI();dirty=true;msg('')};
 $('bBt').onclick=()=>{msg('');$('fMac').hidden=true;btUI();$('dBt').showModal();if(!btWhy())loadGan().catch(()=>{})};
 let macDone=null;
 $('fMac').onsubmit=e=>{e.preventDefault();const h=$('iMac').value.replace(/[^0-9a-f]/gi,'').toUpperCase();if(h.length!==12)return msg('12桁の英数字(0〜9、A〜F)で入力してください。');$('fMac').hidden=true;msg('接続しています…');macDone&&macDone(h.match(/../g).join(':'));macDone=null};
@@ -428,7 +465,7 @@ async function gatt(opt,svc){const dev=await navigator.bluetooth.requestDevice(o
 const listen=async(c,f)=>{c.addEventListener('characteristicvaluechanged',e=>f(new Uint8Array(e.target.value.buffer,e.target.value.byteOffset,e.target.value.byteLength)));await c.startNotifications()};
 const BRAND={
  async gan(){const lib=await loadGan();const c=await lib.connectGanCube(async(d,again)=>again?askMac():null);
-  c.events$.subscribe(e=>{if(e.type==='MOVE')onMove(e.move);else if(e.type==='FACELETS')onFacelets(e.facelets);else if(e.type==='DISCONNECT')lost()});
+  c.events$.subscribe(e=>{if(e.type==='MOVE')onMove(e.move);else if(e.type==='FACELETS')onFacelets(e.facelets);else if(e.type==='GYRO'){const q=e.quaternion;onGyro(q.w,q.x,q.y,q.z)}else if(e.type==='DISCONNECT')lost()});
   return{name:c.deviceName,cut:()=>c.disconnect(),ready:()=>c.sendCubeCommand({type:'REQUEST_FACELETS'}).catch(()=>{})}},
  async giiker(){const{dev,s}=await gatt({filters:[{namePrefix:'Gi'},{namePrefix:'Mi Smart'},{namePrefix:'Hi-'}],optionalServices:[u16('aadb')]},u16('aadb'));
   const c=await s.getCharacteristic(u16('aadc'));await listen(c,b=>onMove(giiker(b)));return wrap(dev)},
@@ -439,10 +476,11 @@ const BRAND={
   let cand=x?['02','00','01'].map(h=>`CF:30:16:${h}:${x[1]}:${x[2]}`):[],key=null,cnt=-1,hit=null,q=Promise.resolve();
   try{const m=localStorage.getItem('michicube-mac:'+nm);if(m)cand=[m,...cand.filter(c=>c!==m)]}catch(e){}
   let keys=cand.map(m=>[m,moyuKey(m)]);
-  const send=(k,op)=>q=q.then(()=>tx.writeValue(moyuPack(k,[op,...Array(19).fill(0)]))).catch(()=>{}),ask=k=>{for(let i=0;i<2;i++)for(const op of[161,163,164])send(k,op)}; // V11は2回聞かれるまで黙っている
+  const send=(k,op,arg=0)=>q=q.then(()=>tx.writeValue(moyuPack(k,[op,0,arg,...Array(17).fill(0)]))).catch(()=>{}),ask=k=>{for(let i=0;i<2;i++)for(const op of[161,163,164])send(k,op)}; // V11は2回聞かれるまで黙っている
   await listen(rx,raw=>{
     if(!key){const f=keys.find(([,k])=>{const r=moyuRead(k,raw);return r&&r.face});if(!f)return;key=f[1];try{localStorage.setItem('michicube-mac:'+nm,f[0])}catch(e){}hit&&hit()}
     const r=moyuRead(key,raw);if(!r)return;
+    if(r.q)return onGyro(...r.q);
     if(r.face){if(cnt<0)cnt=r.cnt;onFacelets(r.face)}
     if(r.moves&&cnt>=0){const n=Math.min((r.cnt-cnt)&255,5);cnt=r.cnt;for(let i=n-1;i>=0;i--)if(r.moves[i])onMove(r.moves[i])}}); // 届かなかった手も履歴から補う
   const tryAll=async()=>{for(let n=0;n<2&&!key;n++)for(const[,k]of keys){if(key)break;await new Promise(ok=>{hit=ok;ask(k);setTimeout(ok,1800)})}};
@@ -450,7 +488,8 @@ const BRAND={
   if(!key){const m=await askMac();if(m){keys=[[m,moyuKey(m)]];await tryAll()}}
   if(!key){dev.gatt.disconnect();throw Error('MAC')}
   const poll=setInterval(()=>send(key,164),60000);dev.addEventListener('gattserverdisconnected',()=>clearInterval(poll));
-  return{...wrap(dev),ready:()=>ask(key)}},
+  const gyro=on=>{send(key,172,on?1:0);send(key,172,on?1:0)};
+  return{...wrap(dev),gyro,ready:()=>{ask(key);if(save.gyro!==false)gyro(true)}}},
  async qiyi(){const{dev,s}=await gatt({filters:[{namePrefix:'QY-QYSC'},{namePrefix:'XMD-TornadoV4'}],optionalServices:[u16('fff0')]},u16('fff0'));
   const c=await s.getCharacteristic(u16('fff6')),x=(dev.name||'').trim().match(/([0-9A-F]{4})$/i);
   const mac=x?`CC:${/^XMD/.test(dev.name)?'A6':/^QY-QYSC-A/.test(dev.name)?'A2':'A3'}:00:00:${x[1].slice(0,2)}:${x[1].slice(2)}`:await askMac();if(!mac)throw Error('MAC');
@@ -459,10 +498,10 @@ const BRAND={
   await send([...Array(11).fill(0),...mac.split(':').map(h=>parseInt(h,16)).reverse()]);return wrap(dev)}
 };
 const wrap=dev=>{dev.addEventListener('gattserverdisconnected',lost);return{name:dev.name,cut:()=>dev.gatt.disconnect()}};
-function lost(){if(!smart)return;smart=null;btUI();msg('キューブとの接続が切れました。');say('キューブとの接続が切れました')}
+function lost(){if(!smart)return;smart=null;gyReset();btUI();msg('キューブとの接続が切れました。');say('キューブとの接続が切れました')}
 let busy=false;
 $('btOk').onclick=async e=>{const b=e.target.closest('[data-b]');if(!b||busy)return;busy=true;msg('キューブを1回まわして起こし、一覧から選んでください…');
-  try{const c=await BRAND[b.dataset.b]();queue=[];if(anim)anim=null;paint(solved());smart=c;fresh=true;load(L);if(c.ready)await c.ready();btUI();msg((c.name||'キューブ')+' に接続しました')}
+  try{const c=await BRAND[b.dataset.b]();queue=[];if(anim)anim=null;paint(solved());gyReset();smart=c;fresh=true;load(L);if(c.ready)await c.ready();btUI();msg((c.name||'キューブ')+' に接続しました')}
   catch(x){const n=x&&x.name;msg(n==='NotFoundError'?'キューブが選ばれませんでした。':n==='SecurityError'?'このページではBluetoothが許可されていません。HTMLファイルをChromeで直接開いてください。':'接続できませんでした。他のアプリとの接続を切り、キューブを1回まわしてからもう一度お試しください。')}
   busy=false};
 $('btSync').onclick=()=>{paint(solved());snap=solved();hud();msg('色を合わせました')};
@@ -498,6 +537,7 @@ function moyuRead(K,raw){let b=[...raw];if(b.length<16)return null;for(const o o
   const s=b.map(v=>v.toString(2).padStart(8,'0')).join(''),n=(i,l)=>parseInt(s.substr(i,l),2),C='FBUDLR';
   if(b[0]===163&&b.length>=20){let f='';for(const[j,o]of[2,5,0,3,4,1].entries())for(let i=0;i<8;i++){f+=C[n(8+o*24+i*3,3)]||'?';if(i===3)f+='URFDLB'[j]}
     return[...FACES].every(c=>f.split(c).length===10)?{face:f,cnt:n(152,8)}:null}
+  if(b[0]===171&&b.length>=17){const d=new DataView(Uint8Array.from(b).buffer);return{q:[1,5,9,13].map(o=>d.getInt32(o,true)/2**30)}}
   if(b[0]===165&&b.length>=16)return{cnt:n(88,8),moves:[0,1,2,3,4].map(i=>{const m=n(96+i*5,5);return m<12?C[m>>1]+(m&1?"'":''):''})};
   return null}
 /*END*/
@@ -508,6 +548,6 @@ const ro=new ResizeObserver(size);ro.observe(cv);size();stage(save.stage|0);
 const hot=window.claude&&window.claude.hot,boot=d=>{if(d&&d.L&&d.v===5){load(d.L);setMasks(d.m);d.r.forEach((r,i)=>T[i].r=r);paint(d.c);snap=d.s;hist=d.h;hinted=d.i;trace();hud()}};
 if(hot){hot.snapshot(()=>won||smart?null:{v:5,L,m:T.map(t=>t.m),r:T.map(t=>t.r),c:T.map(t=>t.c),s:snap,h:hist,i:hinted});hot.ready?hot.ready(boot):boot(hot.data)}
 requestAnimationFrame(tick);
-if(location.hash==='#test')window.__t={T,get L(){return L},get won(){return won},get shown(){return shown},get hist(){return hist},get smart(){return smart},masksOf,stage,turn,pick,view:()=>[yaw,pit],set(y,p){ty=yaw=y;tp=pit=p;dirty=true},solved};
+if(location.hash==='#test')window.__t={T,xf:v=>xf(qMat(gNow),v),get gy(){return gyOn()},get L(){return L},get won(){return won},get shown(){return shown},get hist(){return hist},get smart(){return smart},masksOf,stage,turn,pick,view:()=>[yaw,pit],set(y,p){ty=yaw=y;tp=pit=p;dirty=true},solved};
 }
 </script></body></html>
